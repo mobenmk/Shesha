@@ -11,6 +11,8 @@ option{color:#000}input{flex:1;min-width:90px}
 </style></head><body>
 <canvas id="c"></canvas>
 <div class="g" id="bar">
+<select id="lib"><option value="">برد آماده</option><optgroup label="شیائومی"><option value="x3_a">Poco X3 — سمت ۱</option><option value="x3_b">Poco X3 — سمت ۲</option></optgroup></select>
+<button id="tr">✏️ مسیر</button><button id="lb">🏷 برچسب</button><button id="un">↶</button>
 <label>📂 فایل<input type="file" id="f" hidden></label>
 <button id="side">روی برد</button><button id="rot">⟳</button><button id="fit">⤢</button>
 <select id="sec"><option value="">همه بخش‌ها</option><option value="CHG|VBUS|VBAT|BAT|USB">شارژ و باتری</option><option value="CPU|APC|VDD">CPU و تغذیه</option><option value="AUD|SPK|HPH|RCV|EAR">صدا</option><option value="MIC">میکروفون</option></select>
@@ -28,7 +30,7 @@ function scr(px,py){const a=rot*Math.PI/2,co=Math.cos(a),si=Math.sin(a);return[(
 function paint(){
  wait=false;const d=devicePixelRatio||1,W=innerWidth,H=innerHeight;
  x.setTransform(d,0,0,d,0,0);x.clearRect(0,0,W,H);
- if(img){x.translate(ox,oy);x.rotate(rot*Math.PI/2);x.scale(z,z);x.drawImage(img,0,0);return}
+ if(img){x.translate(ox,oy);x.rotate(rot*Math.PI/2);x.scale(z,z);x.drawImage(img,0,0);marks();return}
  if(!B)return;
  x.strokeStyle='#2fd27a';x.lineWidth=1.5;x.beginPath();
  for(const s of B.lines){x.moveTo(...scr(s[0],s[1]));x.lineTo(...scr(s[2],s[3]))}x.stroke();
@@ -66,7 +68,7 @@ function show(){
   if(gone.has(sel))h+='با برداشتن آن، اتصال این قطعه به خط‌های بالا قطع می‌شود.<br>';
   h+=GUIDE[sel.name[0]]?'راهنمای کلی: '+GUIDE[sel.name[0]]:''}
  i.innerHTML=h;const r=$('rm');if(r)r.onclick=()=>{gone.has(sel)?gone.delete(sel):gone.add(sel);show();draw()}}
-$('f').onchange=async e=>{const f=e.target.files[0];if(!f)return;sel=null;net='';gone.clear();rot=0;side='T';$('side').textContent='روی برد';
+$('f').onchange=async e=>{key='';mode='';ui();const f=e.target.files[0];if(!f)return;sel=null;net='';gone.clear();rot=0;side='T';$('side').textContent='روی برد';
  try{if(/\.(jpe?g|png|webp)$/i.test(f.name)||f.type.startsWith('image/')){const m=new Image();m.src=URL.createObjectURL(f);await m.decode();img=m;B=null}
  else{B=parseBoard(new Uint8Array(await f.arrayBuffer()));img=null}
  $('msg').textContent='';fit();show()}catch(err){B=img=null;$('msg').textContent=err.message;show();draw()}e.target.value=''};
@@ -84,12 +86,28 @@ c.onpointermove=e=>{const o=P.get(e.pointerId);if(!o)return;const n=[e.clientX,e
  if(t){const u=t[1],d0=Math.hypot(o[0]-u[0],o[1]-u[1]),d1=Math.hypot(n[0]-u[0],n[1]-u[1]);if(d0)zoom(d1/d0,(n[0]+u[0])/2,(n[1]+u[1])/2);ox+=(n[0]-o[0])/2;oy+=(n[1]-o[1])/2;moved=99}
  else{ox+=n[0]-o[0];oy+=n[1]-o[1];moved+=Math.hypot(n[0]-o[0],n[1]-o[1])}
  P.set(e.pointerId,n);draw()};
-c.onpointerup=c.onpointercancel=e=>{P.delete(e.pointerId);if(P.size||moved>8||!B||e.type!=='pointerup')return;
+c.onpointerup=c.onpointercancel=e=>{P.delete(e.pointerId);if(!P.size&&moved<=8&&img&&e.type==='pointerup'){tap(e.clientX,e.clientY);return}
+ if(P.size||moved>8||!B||e.type!=='pointerup')return;
  sel=null;net='';let best=14;
  for(const p of B.parts){if(p.side!==side&&p.side!=='A')continue;
   for(const n of p.pins){const q=scr(n.x,n.y),d=Math.hypot(q[0]-e.clientX,q[1]-e.clientY);if(d<best){best=d;sel=p;net=n.net}}}
  if(!sel)for(const p of B.parts){if(p.side!==side&&p.side!=='A')continue;const a=scr(p.x1,p.y1),b=scr(p.x2,p.y2);
   if((e.clientX-a[0])*(e.clientX-b[0])<=0&&(e.clientY-a[1])*(e.clientY-b[1])<=0){sel=p;break}}
  if(/^(GND|NC)?$/i.test(net))net='';show();draw()};
+let key='',mode='',M=[],cur=null;
+function ui(){$('tr').textContent=mode==='t'?'✅ پایان مسیر':'✏️ مسیر';$('lb').style.background=mode==='l'?'#865':''}
+function save(){try{if(key)localStorage.setItem(key,JSON.stringify(M))}catch(e){}}
+function marks(){for(const m of M.concat(cur?[cur]:[])){const p=m.p;x.strokeStyle=x.fillStyle=m.t?'#ff3df0':'#fff';x.lineWidth=3/z;
+ x.beginPath();p.forEach((q,i)=>i?x.lineTo(...q):x.moveTo(...q));x.stroke();
+ for(const q of p){x.beginPath();x.arc(q[0],q[1],4/z,0,7);x.fill()}
+ if(m.name){x.font='bold '+13/z+'px sans-serif';x.fillText(m.name,p[0][0]+6/z,p[0][1]-6/z)}}}
+function tap(u,v){if(!mode)return;const a=-rot*Math.PI/2,dx=(u-ox)/z,dy=(v-oy)/z,q=[dx*Math.cos(a)-dy*Math.sin(a),dx*Math.sin(a)+dy*Math.cos(a)];
+ if(mode==='t'){cur=cur||{t:1,p:[]};cur.p.push(q)}else{const n=prompt('اسم قطعه');if(n){M.push({name:n,p:[q]});save()}}draw()}
+$('tr').onclick=()=>{if(mode==='t'){if(cur&&cur.p.length>1){cur.name=prompt('اسم خط')||'';M.push(cur);save()}cur=null;mode=''}else mode='t';ui();draw()};
+$('lb').onclick=()=>{cur=null;mode=mode==='l'?'':'l';ui();draw()};
+$('un').onclick=()=>{if(cur){cur.p.pop();if(!cur.p.length)cur=null}else if(M.length&&confirm('آخرین مورد پاک شود؟')){M.pop();save()}draw()};
+$('lib').onchange=async()=>{const n=$('lib').value;if(!n)return;const m=new Image();m.src=n+'.jpg';await m.decode();
+ img=m;B=null;sel=null;net='';rot=0;key=n;cur=null;mode='';M=[];try{M=JSON.parse(localStorage.getItem(n))||[]}catch(e){}
+ $('msg').textContent='';ui();show();fit()};
 onresize=size;size();
 </script></body></html>

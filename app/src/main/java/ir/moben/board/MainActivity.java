@@ -11,6 +11,7 @@ public class MainActivity extends Activity {
         super.onCreate(b);
         WebView w = new WebView(this);
         w.getSettings().setJavaScriptEnabled(true);
+        w.getSettings().setDomStorageEnabled(true);
         w.setWebChromeClient(new WebChromeClient() {
             @Override public boolean onShowFileChooser(WebView v, ValueCallback<Uri[]> cb, FileChooserParams p) {
                 if (callback != null) callback.onReceiveValue(null);
